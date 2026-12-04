@@ -32,14 +32,14 @@ jobs:
   auto-testing:
     name: Auto Testing (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # macOS hosted capacity is intermittent; gate that leg on a repo variable so a runner
-    # shortage cannot sink the whole sweep. Set CI_ENABLE_MACOS=true to restore the 2-OS matrix.
-    if: ${{ matrix.os != 'macos-latest' || vars.CI_ENABLE_MACOS == 'true' }}
     strategy:
       # fail-fast off: a disagreement between the legs is only readable when both have reported
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # macOS hosted capacity is intermittent, so that leg joins the matrix only when the
+        # repository variable CI_ENABLE_MACOS is 'true'. jobs.<job_id>.if cannot read matrix,
+        # so the gate lives here instead.
+        os: ${{ vars.CI_ENABLE_MACOS == 'true' && fromJSON('["ubuntu-latest","macos-latest"]') || fromJSON('["ubuntu-latest"]') }}
 
     steps:
       - name: Checkout code

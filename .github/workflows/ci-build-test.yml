@@ -22,22 +22,14 @@ jobs:
   build-and-test:
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    # macOS hosted capacity is intermittent; gate that leg on a repo variable so a runner
-    # shortage cannot sink the whole sweep. Set CI_ENABLE_MACOS=true to restore the 3-OS matrix.
-    if: ${{ matrix.os != 'macos-latest' || vars.CI_ENABLE_MACOS == 'true' }}
     strategy:
       # fail-fast off: every leg must report its own result
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        include:
-          # the package manager is the one genuine per-OS difference left
-          - os: ubuntu-latest
-            pkg_conf: '-c tools.system.package_manager:sudo=True'
-          - os: macos-latest
-            pkg_conf: '-c tools.system.package_manager:sudo=True'
-          - os: windows-latest
-            pkg_conf: '-c tools.system.package_manager:tool=choco'
+        # macOS hosted capacity is intermittent, so that leg joins the matrix only when the
+        # repository variable CI_ENABLE_MACOS is 'true': a runner shortage cannot sink the
+        # whole sweep. jobs.<job_id>.if cannot read matrix, so the gate lives here.
+        os: ${{ vars.CI_ENABLE_MACOS == 'true' && fromJSON('["ubuntu-latest","windows-latest","macos-latest"]') || fromJSON('["ubuntu-latest","windows-latest"]') }}
 
     steps:
       - name: Checkout code
@@ -78,7 +70,7 @@ jobs:
         run: |
           conan create . -pr:b=default -pr:h=default -s build_type=${{ inputs.build_type }} --build=missing \
           -c user.het:run_tests=False \
-          -c tools.system.package_manager:mode=install ${{ matrix.pkg_conf }}
+          -c tools.system.package_manager:mode=install ${{ matrix.os == 'windows-latest' && '-c tools.system.package_manager:tool=choco' || '-c tools.system.package_manager:sudo=True' }}
         timeout-minutes: 55
 
       - name: Clean up test_package builds
